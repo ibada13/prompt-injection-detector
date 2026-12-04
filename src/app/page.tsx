@@ -71,11 +71,11 @@ async function getModel(onProgress?: (progress: number) => void) {
         offset += chunk.length;
       }
 
+      onProgress?.(100);
+
       const session = await ort.InferenceSession.create(buffer, {
         executionProviders: ["wasm"],
       });
-
-      onProgress?.(100);
 
       return session;
     })().catch((error) => {
@@ -125,6 +125,7 @@ export default function Home() {
 
   const [modelProgress, setModelProgress] = useState(0);
   const [tokenizerProgress, setTokenizerProgress] = useState(0);
+  const [modelInitializing, setModelInitializing] = useState(false);
 
   const [checking, setChecking] = useState(false);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -145,19 +146,26 @@ export default function Home() {
   useEffect(() => {
     let active = true;
 
+    setModelInitializing(true);
+
     Promise.all([
       getModel((progress) => {
-        if (active) setModelProgress(progress);
+        if (active) {
+          setModelProgress(progress);
+        }
       }),
 
       getTokenizer((progress) => {
-        if (active) setTokenizerProgress(progress);
+        if (active) {
+          setTokenizerProgress(progress);
+        }
       }),
     ])
       .then(() => {
         if (active) {
           setModelProgress(100);
           setTokenizerProgress(100);
+          setModelInitializing(false);
           setReady(true);
         }
       })
@@ -165,6 +173,7 @@ export default function Home() {
         console.error(err);
 
         if (active) {
+          setModelInitializing(false);
           setError("Could not load the local classifier.");
         }
       });
@@ -287,7 +296,11 @@ export default function Home() {
           <span className="text-xs text-[#77736B]">
             {ready
               ? "Model loaded"
-              : `Loading resources ${overallProgress}%`}
+              : modelProgress < 100
+                ? `Downloading model ${modelProgress}%`
+                : modelInitializing
+                  ? "Initializing ONNX Runtime..."
+                  : `Loading tokenizer ${tokenizerProgress}%`}
           </span>
         </div>
       </div>
@@ -515,7 +528,7 @@ export default function Home() {
       <footer className="w-full px-5 pb-6">
         <div className="mx-auto max-w-3xl">
           <p className="text-center text-[11px] text-[#A49E94]">
-            Local ONNX security 
+            Local ONNX security
           </p>
 
           <p className="mt-1 text-center font-extrabold text-[11px] text-[#8F887E]">
